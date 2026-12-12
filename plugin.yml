@@ -1,0 +1,32 @@
+name: AstraxTrade
+version: 2.0.0
+main: vn.astraxtrade.AstraxTrade
+api-version: '1.21'
+author: AstraxBoxMine
+description: Ultimate Economy System - Market, Premium, Auction, Wallet, Statistics (tien Avast)
+
+commands:
+  trade:
+    description: Mo giao dien AstraxTrade
+    usage: /trade [sell|market|premium|auction|wallet|stats|history]
+    aliases: [astraxtrade]
+  tradeadmin:
+    description: Quan tri AstraxTrade
+    usage: /tradeadmin [premium|market|add|remove|edit|stock|list|event|blacklist|give|take|set|reload]
+
+permissions:
+  astraxtrade.use:
+    description: Su dung cua hang
+    default: true
+  astraxtrade.sell:
+    description: Dang ban / dau gia vat pham
+    default: true
+  astraxtrade.buy:
+    description: Mua vat pham / tra gia
+    default: true
+  astraxtrade.premium:
+    description: Mua hang Premium
+    default: true
+  astraxtrade.admin:
+    description: Quan ly toan bo he thong
+    default: op

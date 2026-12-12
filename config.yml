@@ -1,0 +1,33 @@
+# AstraxTrade V2 - cau hinh
+prefix: "&9&l[AstraxTrade] &r"
+currency: "Avast"
+
+# So du Avast ban dau cua nguoi choi moi
+starting-balance: 0
+
+# Phi giao dich (%) tru vao tien nguoi ban (Player Market va Auction)
+fee-percent: 5
+
+# Gioi han gia (chong spam gia)
+min-price: 1
+max-price: 1000000000
+
+# Chong spam dang ban: so giay cho giua hai lan dang
+sell-cooldown-seconds: 3
+
+# Player Market
+max-listings: 10
+listing-duration-hours: 72
+
+# Premium Shop: gia mac dinh khi admin them san pham bang giao dien
+premium-default-price: 1000
+
+# Auction (dau gia)
+auction-default-hours: 24
+auction-max-hours: 72
+auction-max-per-player: 3
+# Moi lan tra gia phai cao hon gia hien tai it nhat bay nhieu %
+auction-min-increment-percent: 5
+# Neu co nguoi tra gia khi con duoi X giay, phien duoc gia han them Y giay
+auction-anti-snipe-seconds: 30
+auction-extend-seconds: 30
