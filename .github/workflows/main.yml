@@ -1,0 +1,52 @@
+
+name: Build AstraxTrade
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build AstraxTrade
+        run: mvn -B -ntp clean package
+
+      - name: Find JAR
+        shell: bash
+        run: |
+          mkdir -p output
+
+          find target -maxdepth 1 -type f -name "*.jar" \
+            ! -name "*-sources.jar" \
+            ! -name "*-javadoc.jar" \
+            -exec cp {} output/ \;
+
+          if ! ls output/*.jar >/dev/null 2>&1; then
+            echo "ERROR: No JAR file found!"
+            exit 1
+          fi
+
+          ls -lh output/
+
+      - name: Upload AstraxTrade
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstraxTrade
+          path: output/*.jar
+          if-no-files-found: error
