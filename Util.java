@@ -17,6 +17,31 @@ import java.util.Locale;
 final class Util {
     private Util() { }
 
+    /** Đường kẻ phân cách dùng chung trong lore. */
+    static final String DIV = "§8§m                              ";
+
+    /** Viền khung (hàng đầu, hàng cuối, cột trái/phải) bằng kính màu. */
+    static void border(Inventory inv, Material m) {
+        int size = inv.getSize();
+        ItemStack pane = item(m, " ");
+        for (int i = 0; i < size; i++) {
+            int r = i / 9, c = i % 9;
+            if ((r == 0 || r == size / 9 - 1 || c == 0 || c == 8) && inv.getItem(i) == null) inv.setItem(i, pane.clone());
+        }
+    }
+
+    /** Lấp các ô trống trong khoảng [from, to) bằng kính. */
+    static void bar(Inventory inv, int from, int to, Material m) {
+        ItemStack pane = item(m, " ");
+        for (int i = from; i < to; i++) if (inv.getItem(i) == null) inv.setItem(i, pane.clone());
+    }
+
+    /** Thanh tiến độ 10 ô. */
+    static String progress(long cur, long max) {
+        int n = max <= 0 ? 0 : (int) Math.min(10, cur * 10 / max);
+        return "§a" + "■".repeat(n) + "§8" + "■".repeat(10 - n);
+    }
+
     static String fmt(long n) { return String.format(Locale.US, "%,d", n); }
 
     static Long parse(String s) {

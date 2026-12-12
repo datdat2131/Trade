@@ -11,4 +11,5 @@ final class Listing {
     String sellerName;
     ItemStack item;
     long price, created, expires;
+    Cur cur = Cur.AVAST;
 }

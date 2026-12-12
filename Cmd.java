@@ -40,6 +40,20 @@ final class Cmd implements TabExecutor {
             case "listings" -> g.mine(p);
             case "wallet", "balance", "bal" -> g.wallet(p);
             case "stats" -> g.stats(p);
+            case "earn", "free" -> g.earn(p);
+            case "daily" -> pl.earn.claimDaily(p);
+            case "quests", "quest", "nhiemvu" -> g.quests(p);
+            case "pay" -> {
+                Long amount = a.length < 3 ? null : parse(a[2]);
+                if (amount == null || amount <= 0) { pl.msg(p, "§cDùng: /trade pay <người chơi> <số tiền> [ap]"); return true; }
+                Player to = Bukkit.getPlayerExact(a[1]);
+                if (to == null) { pl.msg(p, "§cNgười chơi không online."); return true; }
+                t.pay(p, to, amount, isAp(a, 3) ? Cur.PREMIUM : Cur.AVAST);
+            }
+            case "code" -> {
+                if (a.length < 2) { pl.msg(p, "§cDùng: /trade code <mã>"); return true; }
+                pl.earn.redeem(p, a[1]);
+            }
             case "history" -> history(p);
             case "claim" -> {
                 if (t.deliver(p) == 0) pl.msg(p, s.pending.containsKey(p.getUniqueId())
@@ -47,10 +61,10 @@ final class Cmd implements TabExecutor {
             }
             case "info" -> info(p);
             case "sell" -> {
-                if (a.length < 2) { info(p); pl.msg(p, "§cDùng: /trade sell <giá>"); return true; }
+                if (a.length < 2) { info(p); pl.msg(p, "§cDùng: /trade sell <giá> [ap]  §7(ap = bán bằng Avast Premium)"); return true; }
                 Long price = parse(a[1]);
                 if (price == null) { pl.msg(p, "§cGiá không hợp lệ."); return true; }
-                t.sell(p, price);
+                t.sell(p, price, isAp(a, 2) ? Cur.PREMIUM : Cur.AVAST);
             }
             case "setprice" -> {
                 Long id = a.length < 3 ? null : parse(a[1]), price = a.length < 3 ? null : parse(a[2]);
@@ -78,15 +92,32 @@ final class Cmd implements TabExecutor {
                 t.bid(p, id.intValue(), amount);
             }
             case "auction" -> auction(p, a);
-            default -> {
-                pl.msg(p, "§e/trade §7- mở giao diện chính");
-                pl.msg(p, "§e/trade sell <giá> §7- đăng bán vật phẩm đang cầm §8| §e/trade info §7- bảng giá thị trường");
-                pl.msg(p, "§e/trade market | premium | auction | wallet | stats | listings | history | claim");
-                pl.msg(p, "§e/trade search <tên> §7| §e/trade price <min> <max> §7| §e/trade setprice <id> <giá>");
-                pl.msg(p, "§e/trade auction start <khởi điểm> [mua ngay] [giờ] §7| §e/trade bid <id> <số tiền>");
-            }
+            default -> help(p);
         }
         return true;
+    }
+
+    /** Tham số tại vị trí i có phải "ap" (Avast Premium) không. */
+    static boolean isAp(String[] a, int i) { return a.length > i && (a[i].equalsIgnoreCase("ap") || a[i].equalsIgnoreCase("premium")); }
+
+    void head(CommandSender to, String name) {
+        to.sendMessage("§9§m          §r §9§l" + name + " §9§m          ");
+    }
+
+    void line(CommandSender to, String cmd, String desc) { to.sendMessage(" §b" + cmd + " §8» §7" + desc); }
+
+    void help(Player p) {
+        head(p, "ASTRAX TRADE");
+        line(p, "/trade", "mở menu chính");
+        line(p, "/trade sell <giá> [ap]", "đăng bán vật phẩm đang cầm (ap = Avast Premium)");
+        line(p, "/trade info", "xem giá thị trường");
+        line(p, "/trade auction", "đấu giá  (start <khởi điểm> [mua ngay] [giờ])");
+        line(p, "/trade bid <id> <số>", "trả giá phiên đấu giá");
+        line(p, "/trade quests", "nhiệm vụ hằng ngày");
+        line(p, "/trade daily", "điểm danh nhận Avast miễn phí");
+        line(p, "/trade pay <tên> <số> [ap]", "chuyển Avast / Avast Premium");
+        line(p, "/trade code <mã>", "nhập mã quà tặng");
+        line(p, "/trade earn · wallet · stats · history", "các khu vực khác");
     }
 
     void history(Player p) {
@@ -106,14 +137,16 @@ final class Cmd implements TabExecutor {
         if (a.length < 2) { g.auctions(p, 0); return; }
         switch (a[1].toLowerCase()) {
             case "start" -> {
-                if (a.length < 3) { pl.msg(p, "§cDùng: /trade auction start <khởi điểm> [mua ngay] [số giờ]"); return; }
+                if (a.length < 3) { pl.msg(p, "§cDùng: /trade auction start <khởi điểm> [mua ngay] [số giờ] [ap]"); return; }
+                Cur cu = a[a.length - 1].equalsIgnoreCase("ap") ? Cur.PREMIUM : Cur.AVAST;
+                int n = cu == Cur.PREMIUM ? a.length - 1 : a.length;   // số tham số, không tính "ap"
                 Long start = parse(a[2]);
-                Long buyNow = a.length >= 4 ? parse(a[3]) : Long.valueOf(0);
-                Long hours = a.length >= 5 ? parse(a[4]) : Long.valueOf(0);
+                Long buyNow = n >= 4 ? parse(a[3]) : Long.valueOf(0);
+                Long hours = n >= 5 ? parse(a[4]) : Long.valueOf(0);
                 if (start == null || buyNow == null || hours == null || start <= 0 || buyNow < 0 || hours < 0) {
                     pl.msg(p, "§cGiá trị không hợp lệ."); return;
                 }
-                t.createAuction(p, start, buyNow, hours);
+                t.createAuction(p, start, buyNow, hours, cu);
             }
             case "cancel" -> {
                 Long id = a.length < 3 ? null : parse(a[2]);
@@ -138,7 +171,7 @@ final class Cmd implements TabExecutor {
             case "market" -> { if (sender instanceof Player p) g.market(p, 0, true); else pl.msg(sender, "Chỉ người chơi."); }
             case "add" -> {
                 if (!(sender instanceof Player p)) { pl.msg(sender, "Chỉ người chơi mới dùng được."); return true; }
-                if (a.length < 2) { pl.msg(sender, "§cDùng: /tradeadmin add <giá> [rarity] [category] [stock]"); return true; }
+                if (a.length < 2) { pl.msg(sender, "§cDùng: /tradeadmin add <giá> [rarity] [category] [stock] [ap]"); return true; }
                 Long price = parse(a[1]);
                 ItemStack hand = p.getInventory().getItemInMainHand();
                 if (price == null || price <= 0) { pl.msg(sender, "§cGiá không hợp lệ."); return true; }
@@ -150,7 +183,9 @@ final class Cmd implements TabExecutor {
                     Rarity r = Rarity.of(a[i]);
                     Category ct = Category.of(a[i]);
                     Long n = parse(a[i]);
-                    if (r != null) pr.rarity = r;
+                    if (a[i].equalsIgnoreCase("ap")) pr.cur = Cur.PREMIUM;
+                    else if (a[i].equalsIgnoreCase("avast")) pr.cur = Cur.AVAST;
+                    else if (r != null) pr.rarity = r;
                     else if (ct != null) pr.cat = ct;
                     else if (n != null) pr.stock = (int) Math.max(-1, n);
                     else { pl.msg(sender, "§cKhông hiểu tham số: " + a[i]); return true; }
@@ -159,7 +194,7 @@ final class Cmd implements TabExecutor {
                 s.premium.put(pr.id, pr);
                 s.log("ADMIN-ADD premium#" + pr.id + " by " + p.getName() + " " + Util.itemName(pr.item));
                 s.save();
-                pl.msg(sender, "§aĐã thêm sản phẩm Premium #" + pr.id + " (" + pr.rarity.label + ", " + pr.cat.label + ", " + fmt(pr.price) + " " + t.cur() + ").");
+                pl.msg(sender, "§aĐã thêm sản phẩm Premium #" + pr.id + " (" + pr.rarity.label + ", " + pr.cat.label + ", " + t.money(pr.cur, pr.price) + "§a).");
             }
             case "remove" -> {
                 Premium pr = a.length < 2 ? null : prem(a[1]);
@@ -182,7 +217,7 @@ final class Cmd implements TabExecutor {
                 if (s.premium.isEmpty()) { pl.msg(sender, "§7Chưa có sản phẩm Premium nào."); return true; }
                 for (Premium pr : s.premium.values())
                     sender.sendMessage(" §8#" + pr.id + " §f" + Util.itemName(pr.item) + " §7- " + pr.rarity.color + pr.rarity.label
-                            + " §7- " + pr.cat.label + " §7- §e" + fmt(pr.price) + " §7- stock " + pr.stock
+                            + " §7- " + pr.cat.label + " §7- " + t.money(pr.cur, pr.price) + " §7- stock " + pr.stock
                             + (pr.limit > 0 ? " §7- limit " + pr.limit : "") + (pr.event ? " §d[event]" : "")
                             + (t.discActive(pr) ? " §c-" + pr.discount + "%" : ""));
             }
@@ -196,36 +231,41 @@ final class Cmd implements TabExecutor {
                 pl.msg(sender, "§aSự kiện đã " + (s.event ? "BẬT" : "TẮT") + ". Sản phẩm event " + (s.event ? "đã xuất hiện trong Premium Shop." : "đã ẩn."));
             }
             case "blacklist" -> blacklist(sender, a);
+            case "code" -> codeAdmin(sender, a);
             case "cancelauction" -> {
                 Long id = a.length < 2 ? null : parse(a[1]);
                 if (id == null) { pl.msg(sender, "§cDùng: /tradeadmin cancelauction <id>"); return true; }
                 t.cancelAuction(sender, id.intValue(), true);
             }
             case "give", "take", "set" -> {
-                if (a.length < 3) { pl.msg(sender, "§cDùng: /tradeadmin " + sub + " <người chơi> <số lượng>"); return true; }
+                if (a.length < 3) { pl.msg(sender, "§cDùng: /tradeadmin " + sub + " <người chơi> <số lượng> [ap]"); return true; }
                 OfflinePlayer op = Bukkit.getOfflinePlayerIfCached(a[1]);
                 if (op == null) { pl.msg(sender, "§cKhông tìm thấy người chơi (cần từng vào server)."); return true; }
                 Long n = parse(a[2]);
                 if (n == null || n < 0) { pl.msg(sender, "§cSố lượng không hợp lệ."); return true; }
+                Cur c = isAp(a, 3) ? Cur.PREMIUM : Cur.AVAST;
                 UUID u = op.getUniqueId();
-                if (sub.equals("give")) t.add(u, n);
-                else if (sub.equals("take")) s.balances.put(u, Math.max(0, t.bal(u) - n));
-                else s.balances.put(u, n);
-                s.log("ADMIN-" + sub.toUpperCase() + " " + a[1] + " " + n + " by " + sender.getName());
+                if (sub.equals("give")) t.add(u, c, n);
+                else if (sub.equals("take")) t.add(u, c, -n);
+                else { t.add(u, c, -t.bal(u, c)); t.add(u, c, n); }
+                s.log("ADMIN-" + sub.toUpperCase() + " " + a[1] + " " + n + " " + c + " by " + sender.getName());
                 s.save();
-                pl.msg(sender, "§aSố dư của §f" + a[1] + " §ahiện là §e" + fmt(t.bal(u)) + " " + t.cur());
-                if (sub.equals("give")) t.note(u, "§aBạn nhận được §e" + fmt(n) + " " + t.cur() + " §atừ Admin.");
+                pl.msg(sender, "§aSố dư của §f" + a[1] + " §ahiện là " + t.money(c, t.bal(u, c)));
+                if (sub.equals("give")) t.note(u, "§aBạn nhận được " + t.money(c, n) + " §atừ Admin.");
             }
             case "reload" -> { pl.reloadConfig(); pl.loadPrefix(); pl.msg(sender, "§aĐã tải lại cấu hình."); }
             default -> {
-                pl.msg(sender, "§e/tradeadmin premium §7- quản lý Premium bằng giao diện");
-                pl.msg(sender, "§e/tradeadmin market §7- quản lý chợ (gỡ tin)");
-                pl.msg(sender, "§e/tradeadmin add <giá> [rarity] [category] [stock] §7- thêm vật phẩm đang cầm");
-                pl.msg(sender, "§e/tradeadmin remove <id> | list | stock <id> <n>");
-                pl.msg(sender, "§e/tradeadmin edit <id> price|rarity|category|stock|limit|event|discount|start <giá trị>");
-                pl.msg(sender, "§e/tradeadmin event on|off §7| §e/tradeadmin blacklist add|remove|list [VẬT_PHẨM]");
-                pl.msg(sender, "§e/tradeadmin cancelauction <id> §7| §e/tradeadmin give|take|set <người chơi> <số>");
-                pl.msg(sender, "§e/tradeadmin reload");
+                head(sender, "ASTRAX ADMIN");
+                line(sender, "/tradeadmin premium", "quản lý Premium bằng giao diện");
+                line(sender, "/tradeadmin market", "xem chợ, Shift+Click để gỡ tin");
+                line(sender, "add <giá> [rarity] [category] [stock] [ap]", "thêm vật phẩm đang cầm");
+                line(sender, "edit <id> <trường> <giá trị>", "price rarity category stock limit event discount start");
+                line(sender, "remove <id> · list · stock <id> <n>", "quản lý sản phẩm");
+                line(sender, "event on|off", "bật/tắt sản phẩm sự kiện");
+                line(sender, "code create <mã> <số> [lượt]", "tạo mã quà tặng (delete | list)");
+                line(sender, "blacklist add|remove|list", "cấm giao dịch vật phẩm");
+                line(sender, "give|take|set <tên> <số> [ap]", "quản lý Avast (ap = Avast Premium, dùng cho cửa hàng Tebex)");
+                line(sender, "cancelauction <id> · reload", "hủy đấu giá · tải lại config");
             }
         }
         return true;
@@ -271,6 +311,37 @@ final class Cmd implements TabExecutor {
         pl.msg(sender, "§aĐã cập nhật sản phẩm #" + pr.id);
     }
 
+    void codeAdmin(CommandSender sender, String[] a) {
+        String op = a.length < 2 ? "list" : a[1].toLowerCase();
+        switch (op) {
+            case "create" -> {
+                Long amount = a.length < 4 ? null : parse(a[3]);
+                Long uses = a.length >= 5 ? parse(a[4]) : Long.valueOf(0);
+                if (a.length < 4 || amount == null || amount <= 0 || uses == null || uses < 0) {
+                    pl.msg(sender, "§cDùng: /tradeadmin code create <mã> <số Avast> [số lượt, 0 = không giới hạn]"); return;
+                }
+                PromoCode c = new PromoCode();
+                c.name = a[2].toLowerCase();
+                c.amount = amount;
+                c.maxUses = uses.intValue();
+                s.codes.put(c.name, c);
+                s.log("CODE-CREATE " + c.name + " " + amount + " uses=" + uses + " by " + sender.getName());
+                s.save();
+                pl.msg(sender, "§aĐã tạo mã §f" + c.name + " §a(" + fmt(amount) + " " + t.cur() + ", " + (c.maxUses == 0 ? "không giới hạn lượt" : c.maxUses + " lượt") + ").");
+            }
+            case "delete" -> {
+                if (a.length < 3 || s.codes.remove(a[2].toLowerCase()) == null) { pl.msg(sender, "§cKhông tìm thấy mã."); return; }
+                s.save();
+                pl.msg(sender, "§aĐã xóa mã §f" + a[2].toLowerCase());
+            }
+            default -> {
+                if (s.codes.isEmpty()) { pl.msg(sender, "§7Chưa có mã quà tặng nào."); return; }
+                for (PromoCode c : s.codes.values())
+                    sender.sendMessage(" §b" + c.name + " §8» §e" + fmt(c.amount) + " §7- đã dùng §f" + c.used.size() + (c.maxUses > 0 ? "/" + c.maxUses : ""));
+            }
+        }
+    }
+
     void blacklist(CommandSender sender, String[] a) {
         String op = a.length < 2 ? "list" : a[1].toLowerCase();
         switch (op) {
@@ -298,13 +369,14 @@ final class Cmd implements TabExecutor {
         boolean adm = c.getName().equalsIgnoreCase("tradeadmin");
         List<String> o = new ArrayList<>();
         if (a.length == 1) {
-            if (adm) o.addAll(List.of("premium", "market", "add", "remove", "edit", "stock", "list", "event", "blacklist", "cancelauction", "give", "take", "set", "reload"));
-            else o.addAll(List.of("market", "premium", "auction", "wallet", "stats", "history", "sell", "info", "search", "price", "setprice", "bid", "claim", "listings"));
+            if (adm) o.addAll(List.of("premium", "market", "add", "remove", "edit", "stock", "list", "event", "blacklist", "code", "cancelauction", "give", "take", "set", "reload"));
+            else o.addAll(List.of("market", "premium", "auction", "wallet", "stats", "earn", "quests", "pay", "daily", "code", "history", "sell", "info", "search", "price", "setprice", "bid", "claim", "listings"));
             return o.stream().filter(x -> x.startsWith(a[0].toLowerCase())).collect(Collectors.toList());
         }
         if (adm && a.length == 2 && List.of("give", "take", "set").contains(a[0].toLowerCase()))
             return Bukkit.getOnlinePlayers().stream().map(Player::getName).filter(x -> x.toLowerCase().startsWith(a[1].toLowerCase())).collect(Collectors.toList());
         if (adm && a.length == 2 && a[0].equalsIgnoreCase("event")) return List.of("on", "off");
+        if (adm && a.length == 2 && a[0].equalsIgnoreCase("code")) return List.of("create", "delete", "list");
         if (adm && a.length == 2 && a[0].equalsIgnoreCase("blacklist")) return List.of("add", "remove", "list");
         if (adm && a.length >= 3 && a[0].equalsIgnoreCase("add")) {
             List<String> r = new ArrayList<>();

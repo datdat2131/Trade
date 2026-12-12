@@ -31,6 +31,7 @@ final class Store {
     final Map<Integer, Premium> premium = new LinkedHashMap<>();
     final Map<Integer, Auction> auctions = new LinkedHashMap<>();
     final Map<UUID, Long> balances = new HashMap<>();
+    final Map<UUID, Long> pbalances = new HashMap<>();   // Avast Premium
     final Map<UUID, List<String>> history = new HashMap<>();
     /** Vật phẩm đã thanh toán nhưng chưa vào túi đồ (đầy túi / offline / server restart). */
     final Map<UUID, List<ItemStack>> pending = new HashMap<>();
@@ -41,6 +42,12 @@ final class Store {
     final Map<UUID, Long> unread = new HashMap<>();
     final Set<String> blacklist = new TreeSet<>();
     final List<String> auctionLog = new ArrayList<>();
+    final Map<UUID, EarnData> earn = new HashMap<>();
+    final Map<String, PromoCode> codes = new HashMap<>();
+    /** true khi có thay đổi nhỏ chưa lưu (thưởng săn quái...); tick định kỳ sẽ lưu. */
+    boolean dirty = false;
+
+    void touch() { dirty = true; }
 
     Store(AstraxTrade pl) {
         this.pl = pl;
@@ -89,6 +96,9 @@ final class Store {
         ConfigurationSection s = y.getConfigurationSection("balances");
         if (s != null) for (String k : s.getKeys(false)) balances.put(UUID.fromString(k), s.getLong(k));
 
+        s = y.getConfigurationSection("pbalances");
+        if (s != null) for (String k : s.getKeys(false)) pbalances.put(UUID.fromString(k), s.getLong(k));
+
         s = y.getConfigurationSection("unread");
         if (s != null) for (String k : s.getKeys(false)) unread.put(UUID.fromString(k), s.getLong(k));
 
@@ -104,6 +114,7 @@ final class Store {
                 l.created = c.getLong("created");
                 l.expires = c.getLong("expires");
                 l.item = Util.dec(c.getString("item"));
+                l.cur = Cur.of(c.getString("currency", "AVAST"));
                 listings.put(l.id, l);
             } catch (Exception e) { pl.getLogger().warning("Bỏ qua listing lỗi " + k + ": " + e); }
         }
@@ -126,6 +137,7 @@ final class Store {
                 p.discountUntil = c.getLong("discount-until", 0);
                 p.limit = c.getInt("limit", 0);
                 p.event = c.getBoolean("event", false);
+                p.cur = Cur.of(c.getString("currency", "AVAST"));
                 premium.put(p.id, p);
             } catch (Exception e) { pl.getLogger().warning("Bỏ qua premium lỗi " + k + ": " + e); }
         }
@@ -148,6 +160,7 @@ final class Store {
                 a.bids = c.getInt("bids");
                 a.created = c.getLong("created");
                 a.ends = c.getLong("ends");
+                a.cur = Cur.of(c.getString("currency", "AVAST"));
                 auctions.put(a.id, a);
             } catch (Exception e) { pl.getLogger().warning("Bỏ qua auction lỗi " + k + ": " + e); }
         }
@@ -172,6 +185,8 @@ final class Store {
             p.spent = c.getLong("spent");
             p.sales = c.getInt("sales");
             p.purchases = c.getInt("purchases");
+            p.pEarned = c.getLong("p-earned");
+            p.pSpent = c.getLong("p-spent");
             stats.put(UUID.fromString(k), p);
         }
 
@@ -200,6 +215,34 @@ final class Store {
             for (String u : c.getKeys(false)) m.put(UUID.fromString(u), c.getInt(u));
             pbought.put(Integer.parseInt(k), m);
         }
+
+        s = y.getConfigurationSection("earn");
+        if (s != null) for (String k : s.getKeys(false)) {
+            ConfigurationSection c = s.getConfigurationSection(k);
+            EarnData d = new EarnData();
+            d.lastDaily = c.getLong("last-daily", -1);
+            d.streak = c.getInt("streak");
+            d.dayKey = c.getLong("day", -1);
+            d.playMin = c.getInt("play-min");
+            d.playRewards = c.getInt("play-rewards");
+            d.mobEarned = c.getLong("mob-earned");
+            d.questBonus = c.getBoolean("quest-bonus");
+            for (String q : c.getStringList("quests")) {
+                try { d.quests.add(Quest.decode(q)); } catch (Exception ignored) { }
+            }
+            earn.put(UUID.fromString(k), d);
+        }
+
+        s = y.getConfigurationSection("codes");
+        if (s != null) for (String k : s.getKeys(false)) {
+            ConfigurationSection c = s.getConfigurationSection(k);
+            PromoCode pc = new PromoCode();
+            pc.name = k;
+            pc.amount = c.getLong("amount");
+            pc.maxUses = c.getInt("max-uses");
+            for (String u : c.getStringList("used")) pc.used.add(UUID.fromString(u));
+            codes.put(k, pc);
+        }
     }
 
     // ------------------------------------------------------------------ SAVE
@@ -213,6 +256,7 @@ final class Store {
         y.set("auction-log", auctionLog);
 
         for (Map.Entry<UUID, Long> e : balances.entrySet()) y.set("balances." + e.getKey(), e.getValue());
+        for (Map.Entry<UUID, Long> e : pbalances.entrySet()) y.set("pbalances." + e.getKey(), e.getValue());
         for (Map.Entry<UUID, Long> e : unread.entrySet()) y.set("unread." + e.getKey(), e.getValue());
 
         for (Listing l : listings.values()) {
@@ -223,6 +267,7 @@ final class Store {
             y.set(b + "created", l.created);
             y.set(b + "expires", l.expires);
             y.set(b + "item", Util.enc(l.item));
+            y.set(b + "currency", l.cur.name());
         }
         for (Premium p : premium.values()) {
             String b = "premium." + p.id + ".";
@@ -236,6 +281,7 @@ final class Store {
             y.set(b + "discount-until", p.discountUntil);
             y.set(b + "limit", p.limit);
             y.set(b + "event", p.event);
+            y.set(b + "currency", p.cur.name());
         }
         for (Auction a : auctions.values()) {
             String b = "auctions." + a.id + ".";
@@ -250,6 +296,7 @@ final class Store {
             y.set(b + "bids", a.bids);
             y.set(b + "created", a.created);
             y.set(b + "ends", a.ends);
+            y.set(b + "currency", a.cur.name());
         }
         for (Map.Entry<UUID, List<String>> e : history.entrySet()) y.set("history." + e.getKey(), e.getValue());
         for (Map.Entry<UUID, List<ItemStack>> e : pending.entrySet())
@@ -260,6 +307,8 @@ final class Store {
             y.set(b + "spent", e.getValue().spent);
             y.set(b + "sales", e.getValue().sales);
             y.set(b + "purchases", e.getValue().purchases);
+            y.set(b + "p-earned", e.getValue().pEarned);
+            y.set(b + "p-spent", e.getValue().pSpent);
         }
         for (Map.Entry<String, long[]> e : itemStats.entrySet()) {
             String b = "itemstats." + e.getKey() + ".";
@@ -273,6 +322,26 @@ final class Store {
         for (Map.Entry<Integer, Map<UUID, Integer>> e : pbought.entrySet())
             for (Map.Entry<UUID, Integer> u : e.getValue().entrySet())
                 y.set("pbought." + e.getKey() + "." + u.getKey(), u.getValue());
+
+        for (Map.Entry<UUID, EarnData> e : earn.entrySet()) {
+            String b = "earn." + e.getKey() + ".";
+            EarnData d = e.getValue();
+            y.set(b + "last-daily", d.lastDaily);
+            y.set(b + "streak", d.streak);
+            y.set(b + "day", d.dayKey);
+            y.set(b + "play-min", d.playMin);
+            y.set(b + "play-rewards", d.playRewards);
+            y.set(b + "mob-earned", d.mobEarned);
+            y.set(b + "quest-bonus", d.questBonus);
+            y.set(b + "quests", d.quests.stream().map(Quest::encode).collect(Collectors.toList()));
+        }
+        for (PromoCode pc : codes.values()) {
+            String b = "codes." + pc.name + ".";
+            y.set(b + "amount", pc.amount);
+            y.set(b + "max-uses", pc.maxUses);
+            y.set(b + "used", pc.used.stream().map(UUID::toString).collect(Collectors.toList()));
+        }
+        dirty = false;
 
         try {
             // ghi file tạm rồi đổi tên: tránh hỏng data.yml nếu server sập giữa chừng

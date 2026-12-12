@@ -23,8 +23,9 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
     static AstraxTrade inst;
     Store store;
     Trading trading;
+    Earn earn;
     Gui gui;
-    String prefix = "§9[AstraxTrade] §r";
+    String prefix = "§9§lASTRAX §8» §r";
     final Map<UUID, Session> sessions = new HashMap<>();
 
     @Override
@@ -35,9 +36,11 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
         store = new Store(this);
         store.load();
         trading = new Trading(this);
+        earn = new Earn(this);
         gui = new Gui(this);
 
         Bukkit.getPluginManager().registerEvents(gui, this);
+        Bukkit.getPluginManager().registerEvents(earn, this);
         Bukkit.getPluginManager().registerEvents(this, this);
 
         Cmd cmd = new Cmd(this);
@@ -48,6 +51,7 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
             }
         }
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 100L, 100L);
+        Bukkit.getScheduler().runTaskTimer(this, earn::minute, 1200L, 1200L);
         getLogger().info("AstraxTrade V2 đã bật. Market: " + store.listings.size() + ", Premium: " + store.premium.size()
                 + ", Auction: " + store.auctions.size());
     }
@@ -67,6 +71,18 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
 
     // ------------------------------------------------------------------ API VÍ AVAST (plugin khác có thể gọi)
     public static long getBalance(UUID u) { return inst.trading.bal(u); }
+
+    /** Avast Premium (tiền mua bằng tiền thật). */
+    public static long getPremiumBalance(UUID u) { return inst.trading.bal(u, Cur.PREMIUM); }
+
+    public static void depositPremium(UUID u, long amount) { inst.trading.add(u, Cur.PREMIUM, amount); inst.store.save(); }
+
+    public static boolean withdrawPremium(UUID u, long amount) {
+        if (inst.trading.bal(u, Cur.PREMIUM) < amount) return false;
+        inst.trading.add(u, Cur.PREMIUM, -amount);
+        inst.store.save();
+        return true;
+    }
 
     public static void deposit(UUID u, long amount) { inst.trading.add(u, amount); inst.store.save(); }
 
@@ -93,7 +109,7 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
             }
         }
         if (trading.checkAuctions()) ch = true;
-        if (ch) store.save();
+        if (ch || store.dirty) store.save();
         for (Player p : Bukkit.getOnlinePlayers()) trading.deliver(p);
     }
 
@@ -105,6 +121,8 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
             trading.deliver(p); // phục hồi vật phẩm còn dang dở sau khi server restart / offline
             if (store.pending.containsKey(p.getUniqueId()))
                 msg(p, "§eBạn có vật phẩm đang chờ nhận. Dọn túi đồ rồi gõ §f/trade claim§e.");
+            if (earn.dailyReady(p.getUniqueId()))
+                msg(p, "§a★ Bạn có thưởng điểm danh hôm nay! Gõ §f/trade daily §ahoặc mở §f/trade §a→ Kiếm Avast.");
             Long n = store.unread.remove(p.getUniqueId());
             if (n != null && n > 0) {
                 msg(p, "§aBạn có §f" + n + " §athông báo giao dịch mới khi offline. Gõ §f/trade history§a để xem.");

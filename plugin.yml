@@ -1,5 +1,5 @@
 name: AstraxTrade
-version: 2.0.0
+version: 2.2.0
 main: vn.astraxtrade.AstraxTrade
 api-version: '1.21'
 author: AstraxBoxMine
@@ -8,11 +8,11 @@ description: Ultimate Economy System - Market, Premium, Auction, Wallet, Statist
 commands:
   trade:
     description: Mo giao dien AstraxTrade
-    usage: /trade [sell|market|premium|auction|wallet|stats|history]
+    usage: /trade [sell|market|premium|auction|earn|quests|daily|pay|code|wallet|stats]
     aliases: [astraxtrade]
   tradeadmin:
     description: Quan tri AstraxTrade
-    usage: /tradeadmin [premium|market|add|remove|edit|stock|list|event|blacklist|give|take|set|reload]
+    usage: /tradeadmin [premium|market|add|remove|edit|stock|list|event|code|blacklist|give|take|set|reload]
 
 permissions:
   astraxtrade.use:

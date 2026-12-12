@@ -1,6 +1,15 @@
 # AstraxTrade V2 - cau hinh
-prefix: "&9&l[AstraxTrade] &r"
+prefix: "&9&lASTRAX &8» &r"
 currency: "Avast"
+
+# Avast Premium: tien thu hai, CHI CO KHI MUA bang tien that (khong kiem duoc free).
+# Dung duoc nhu Avast: ban tren Market, dau gia, mua Premium Shop, chuyen cho nguoi choi.
+# Admin cap sau khi nguoi choi tra tien (xem README, muc Tebex): tradeadmin give <ten> <so> ap
+premium-currency: "Avast Premium"
+premium-buy-info: "Liên hệ Admin hoặc cửa hàng của server để mua."
+premium-fee-percent: 5
+min-price-premium: 1
+max-price-premium: 100000
 
 # So du Avast ban dau cua nguoi choi moi
 starting-balance: 0
@@ -31,3 +40,49 @@ auction-min-increment-percent: 5
 # Neu co nguoi tra gia khi con duoi X giay, phien duoc gia han them Y giay
 auction-anti-snipe-seconds: 30
 auction-extend-seconds: 30
+
+# ===================== KIEM AVAST MIEN PHI =====================
+earn:
+  # Diem danh moi ngay. Thuong = base + streak-bonus * (so ngay lien tiep - 1), toi da max-streak ngay
+  daily:
+    enabled: true
+    base: 100
+    streak-bonus: 20
+    max-streak: 7
+  # Thuong online: cu moi X phut online nhan reward, toi da daily-limit lan/ngay
+  playtime:
+    enabled: true
+    minutes: 30
+    reward: 50
+    daily-limit: 8
+    require-movement: true   # phai di chuyen moi duoc tinh (chong treo may)
+  # San quai: Avast moi lan ha quai, gioi han daily-cap moi ngay
+  mobs:
+    enabled: true
+    daily-cap: 500
+    rewards:
+      ZOMBIE: 3
+      SKELETON: 3
+      SPIDER: 3
+      CREEPER: 5
+      ENDERMAN: 8
+      WITCH: 10
+      BLAZE: 10
+      WITHER_SKELETON: 15
+      GUARDIAN: 10
+      ELDER_GUARDIAN: 100
+      WARDEN: 300
+      WITHER: 500
+      ENDER_DRAGON: 1000
+
+# ===================== NHIEM VU HANG NGAY =====================
+quests:
+  enabled: true
+  per-day: 3                 # moi nguoi nhan ngau nhien X nhiem vu khac loai moi ngay (toi da 4)
+  completion-bonus: 100      # thuong them khi xong tat ca
+  types:                     # amount: 0 = tat loai nhiem vu do
+    KILL_MOBS:    { amount: 25, reward: 100 }
+    MINE_ORES:    { amount: 30, reward: 120 }
+    PLAY_MINUTES: { amount: 30, reward: 80 }
+    MARKET_SELL:  { amount: 2,  reward: 60 }
+    MARKET_BUY:   { amount: 1,  reward: 60 }

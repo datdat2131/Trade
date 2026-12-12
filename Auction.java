@@ -15,4 +15,5 @@ final class Auction {
     String bidderName;
     int bids;
     long created, ends;
+    Cur cur = Cur.AVAST;
 }

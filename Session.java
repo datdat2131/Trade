@@ -6,4 +6,5 @@ final class Session {
     String text = "";
     long min = 0, max = Long.MAX_VALUE;
     Category cat = null;
+    Cur curFilter = null;   // null = hiện cả hai loại tiền
 }

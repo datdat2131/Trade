@@ -15,4 +15,5 @@ final class Premium {
     long discountUntil = 0;  // 0 = giảm vô thời hạn (nếu discount > 0)
     int limit = 0;           // giới hạn mua mỗi người (0 = không giới hạn)
     boolean event = false;   // chỉ bán khi sự kiện đang bật
+    Cur cur = Cur.AVAST;     // tiền dùng để mua
 }
