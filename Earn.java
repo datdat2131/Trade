@@ -39,6 +39,60 @@ final class Earn implements Listener {
 
     long today() { return LocalDate.now().toEpochDay(); }
 
+    // ------------------------------------------------------------------ CÀI ĐẶT DO ADMIN CHỈNH
+    static final String[] QUEST_TYPES = {"KILL_MOBS", "MINE_ORES", "PLAY_MINUTES", "MARKET_SELL", "MARKET_BUY"};
+    static final String[] MULT_KEYS = {"GLOBAL", "DAILY", "PLAYTIME", "MOBS", "QUESTS", "EXCHANGE"};
+
+    /** {số lượng, thưởng} của một loại nhiệm vụ: ưu tiên cài đặt của Admin, không có thì lấy config.yml. */
+    long[] questDef(String type) {
+        long[] o = s.questDefs.get(type);
+        if (o != null) return o;
+        return new long[]{cfg("quests.types." + type + ".amount", 0), cfg("quests.types." + type + ".reward", 0)};
+    }
+
+    int perDay() {
+        int v = s.questPerDay >= 0 ? s.questPerDay : (int) cfg("quests.per-day", 3);
+        return Math.max(1, Math.min(4, v));
+    }
+
+    long bonusAmt() { return s.questBonusOverride >= 0 ? s.questBonusOverride : cfg("quests.completion-bonus", 100); }
+
+    /** Tạo lại nhiệm vụ hôm nay cho mọi người (sau khi Admin sửa nhiệm vụ). Tiến độ cũ bị xóa. */
+    void regenAll() {
+        long day = today();
+        for (Map.Entry<UUID, EarnData> e : s.earn.entrySet()) generateQuests(e.getKey(), e.getValue(), day);
+        s.save();
+    }
+
+    // ---- hệ số nhân Avast
+    boolean globalActive() { return s.multUntil == 0 || System.currentTimeMillis() < s.multUntil; }
+
+    /** Hệ số thực tế của một nguồn = hệ số riêng × hệ số toàn bộ (nếu còn hạn). */
+    double mult(String src) {
+        double m = s.mult.getOrDefault(src, 1.0);
+        if (globalActive()) m *= s.mult.getOrDefault("GLOBAL", 1.0);
+        return m;
+    }
+
+    /** Áp hệ số nhân lên phần thưởng gốc. */
+    long scale(String src, long base) { return base <= 0 ? 0 : Math.max(1, Math.round(base * mult(src))); }
+
+    static String fmtMult(double m) { return String.format(java.util.Locale.US, "%.1f", m); }
+
+    /** Hậu tố " (x2.0)" khi nguồn đang được nhân. */
+    String tag(String src) {
+        double m = mult(src);
+        return Math.abs(m - 1.0) < 0.001 ? "" : " §d(x" + fmtMult(m) + ")";
+    }
+
+    List<String> bannerLines() {
+        List<String> o = new ArrayList<>();
+        double g = s.mult.getOrDefault("GLOBAL", 1.0);
+        if (globalActive() && Math.abs(g - 1.0) > 0.001)
+            o.add("§d§l⚡ Nhân Avast x" + fmtMult(g) + (s.multUntil > 0 ? " §7(còn " + Util.left(s.multUntil) + ")" : ""));
+        return o;
+    }
+
     /** Lấy dữ liệu của người chơi; sang ngày mới thì tự reset bộ đếm và tạo nhiệm vụ mới. */
     EarnData data(UUID u) {
         EarnData d = s.earn.computeIfAbsent(u, k -> new EarnData());
@@ -47,6 +101,7 @@ final class Earn implements Listener {
             d.dayKey = day;
             d.playRewards = 0;
             d.mobEarned = 0;
+            d.exchangeEarned = 0;
             d.playMin = 0;
             generateQuests(u, d, day);
             s.touch();
@@ -59,15 +114,13 @@ final class Earn implements Listener {
     void generateQuests(UUID u, EarnData d, long day) {
         d.quests.clear();
         d.questBonus = false;
-        ConfigurationSection types = pl.getConfig().getConfigurationSection("quests.types");
-        if (types == null) return;
         List<String> pool = new ArrayList<>();
-        for (String k : types.getKeys(false)) if (types.getLong(k + ".amount") > 0) pool.add(k);
+        for (String k : QUEST_TYPES) if (questDef(k)[0] > 0) pool.add(k);
         Collections.shuffle(pool, new Random(day * 1000003L ^ u.hashCode()));
-        int n = Math.max(1, Math.min(4, (int) cfg("quests.per-day", 3)));
+        int n = perDay();
         for (int i = 0; i < Math.min(n, pool.size()); i++) {
-            String k = pool.get(i);
-            d.quests.add(new Quest(k, types.getLong(k + ".amount"), types.getLong(k + ".reward")));
+            long[] def = questDef(pool.get(i));
+            d.quests.add(new Quest(pool.get(i), def[0], def[1]));
         }
     }
 
@@ -95,11 +148,12 @@ final class Earn implements Listener {
             changed = true;
             if (q.progress >= q.amount) {
                 q.claimed = true;
-                t.add(u, q.reward);
-                s.hist(u, "Nhiệm vụ \"" + questLabel(q) + "\": §a+" + fmt(q.reward) + " " + t.cur());
-                s.log("QUEST " + p.getName() + " " + q.type + " +" + q.reward);
+                long rw = scale("QUESTS", q.reward);
+                t.add(u, rw);
+                s.hist(u, "Nhiệm vụ \"" + questLabel(q) + "\": §a+" + fmt(rw) + " " + t.cur());
+                s.log("QUEST " + p.getName() + " " + q.type + " +" + rw);
                 s.save();
-                pl.msg(p, "§a✔ Hoàn thành nhiệm vụ §f" + questLabel(q) + " §8» " + t.money(Cur.AVAST, q.reward));
+                pl.msg(p, "§a✔ Hoàn thành nhiệm vụ §f" + questLabel(q) + " §8» " + t.money(Cur.AVAST, rw) + tag("QUESTS"));
                 t.sound(p);
                 checkBonus(p, d);
                 changed = false;
@@ -112,7 +166,7 @@ final class Earn implements Listener {
         if (d.questBonus || d.quests.isEmpty()) return;
         for (Quest q : d.quests) if (!q.claimed) return;
         d.questBonus = true;
-        long bonus = cfg("quests.completion-bonus", 100);
+        long bonus = scale("QUESTS", bonusAmt());
         t.add(p.getUniqueId(), bonus);
         s.hist(p.getUniqueId(), "Hoàn thành mọi nhiệm vụ hôm nay: §a+" + fmt(bonus) + " " + t.cur());
         s.log("QUEST-BONUS " + p.getName() + " +" + bonus);
@@ -150,12 +204,12 @@ final class Earn implements Listener {
         if (d.lastDaily == day) { pl.msg(p, "§7Hôm nay bạn đã điểm danh rồi. Quay lại vào ngày mai nhé!"); return; }
         d.streak = d.lastDaily == day - 1 ? d.streak + 1 : 1;
         d.lastDaily = day;
-        long reward = dailyReward(d.streak);
+        long reward = scale("DAILY", dailyReward(d.streak));
         t.add(u, reward);
         s.hist(u, "Điểm danh ngày thứ " + d.streak + ": §a+" + fmt(reward) + " " + t.cur());
         s.log("DAILY " + p.getName() + " streak=" + d.streak + " reward=" + reward);
         s.save();
-        pl.msg(p, "§a✔ Điểm danh thành công! Chuỗi §f" + d.streak + " ngày§a, nhận " + t.money(Cur.AVAST, reward) + "§a.");
+        pl.msg(p, "§a✔ Điểm danh thành công! Chuỗi §f" + d.streak + " ngày§a, nhận " + t.money(Cur.AVAST, reward) + "§a." + tag("DAILY"));
         t.sound(p);
     }
 
@@ -164,6 +218,7 @@ final class Earn implements Listener {
         boolean pt = on("playtime"), qs = questsOn();
         if (!pt && !qs) return;
         long need = cfg("earn.playtime.minutes", 30), reward = cfg("earn.playtime.reward", 50), limit = cfg("earn.playtime.daily-limit", 8);
+        reward = scale("PLAYTIME", reward);
         boolean move = pl.getConfig().getBoolean("earn.playtime.require-movement", true);
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID u = p.getUniqueId();
@@ -183,7 +238,7 @@ final class Earn implements Listener {
                 t.add(u, reward);
                 s.hist(u, "Thưởng online: §a+" + fmt(reward) + " " + t.cur());
                 s.touch();
-                pl.msg(p, "§a✔ Thưởng online: " + t.money(Cur.AVAST, reward) + " §7(" + d.playRewards + "/" + limit + " hôm nay)");
+                pl.msg(p, "§a✔ Thưởng online: " + t.money(Cur.AVAST, reward) + " §7(" + d.playRewards + "/" + limit + " hôm nay)" + tag("PLAYTIME"));
                 t.sound(p);
             }
         }
@@ -198,6 +253,7 @@ final class Earn implements Listener {
         if (!on("mobs")) return;
         long r = cfg("earn.mobs.rewards." + e.getEntityType().name(), 0);
         if (r <= 0) return;
+        r = scale("MOBS", r);
         UUID u = p.getUniqueId();
         EarnData d = data(u);
         long cap = cfg("earn.mobs.daily-cap", 500);

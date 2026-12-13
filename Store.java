@@ -44,6 +44,17 @@ final class Store {
     final List<String> auctionLog = new ArrayList<>();
     final Map<UUID, EarnData> earn = new HashMap<>();
     final Map<String, PromoCode> codes = new HashMap<>();
+
+    // ---- cài đặt do Admin chỉnh bằng GUI/lệnh (ghi đè config.yml)
+    /** Vật phẩm đào được có thể đổi lấy Avast: MATERIAL -> giá mỗi cái. */
+    final Map<String, Long> exchange = new java.util.TreeMap<>();
+    /** Nhiệm vụ do Admin chỉnh: TYPE -> {số lượng, thưởng}. Không có thì dùng config.yml. */
+    final Map<String, long[]> questDefs = new HashMap<>();
+    int questPerDay = -1;               // -1 = dùng config
+    long questBonusOverride = -1;       // -1 = dùng config
+    /** Hệ số nhân Avast: GLOBAL, DAILY, PLAYTIME, MOBS, QUESTS, EXCHANGE (mặc định 1.0). */
+    final Map<String, Double> mult = new HashMap<>();
+    long multUntil = 0;                 // thời điểm hết hạn của hệ số GLOBAL (0 = vô thời hạn)
     /** true khi có thay đổi nhỏ chưa lưu (thưởng săn quái...); tick định kỳ sẽ lưu. */
     boolean dirty = false;
 
@@ -226,12 +237,28 @@ final class Store {
             d.playMin = c.getInt("play-min");
             d.playRewards = c.getInt("play-rewards");
             d.mobEarned = c.getLong("mob-earned");
+            d.exchangeEarned = c.getLong("exchange-earned");
             d.questBonus = c.getBoolean("quest-bonus");
             for (String q : c.getStringList("quests")) {
                 try { d.quests.add(Quest.decode(q)); } catch (Exception ignored) { }
             }
             earn.put(UUID.fromString(k), d);
         }
+
+        s = y.getConfigurationSection("exchange");
+        if (s != null) for (String k : s.getKeys(false)) exchange.put(k, s.getLong(k));
+
+        s = y.getConfigurationSection("quest-defs");
+        if (s != null) for (String k : s.getKeys(false)) {
+            ConfigurationSection c = s.getConfigurationSection(k);
+            questDefs.put(k, new long[]{c.getLong("amount"), c.getLong("reward")});
+        }
+        questPerDay = y.getInt("quest-per-day", -1);
+        questBonusOverride = y.getLong("quest-bonus", -1);
+
+        s = y.getConfigurationSection("mult");
+        if (s != null) for (String k : s.getKeys(false)) mult.put(k, s.getDouble(k, 1.0));
+        multUntil = y.getLong("mult-until", 0);
 
         s = y.getConfigurationSection("codes");
         if (s != null) for (String k : s.getKeys(false)) {
@@ -332,9 +359,19 @@ final class Store {
             y.set(b + "play-min", d.playMin);
             y.set(b + "play-rewards", d.playRewards);
             y.set(b + "mob-earned", d.mobEarned);
+            y.set(b + "exchange-earned", d.exchangeEarned);
             y.set(b + "quest-bonus", d.questBonus);
             y.set(b + "quests", d.quests.stream().map(Quest::encode).collect(Collectors.toList()));
         }
+        for (Map.Entry<String, Long> e : exchange.entrySet()) y.set("exchange." + e.getKey(), e.getValue());
+        for (Map.Entry<String, long[]> e : questDefs.entrySet()) {
+            y.set("quest-defs." + e.getKey() + ".amount", e.getValue()[0]);
+            y.set("quest-defs." + e.getKey() + ".reward", e.getValue()[1]);
+        }
+        y.set("quest-per-day", questPerDay);
+        y.set("quest-bonus", questBonusOverride);
+        for (Map.Entry<String, Double> e : mult.entrySet()) y.set("mult." + e.getKey(), e.getValue());
+        y.set("mult-until", multUntil);
         for (PromoCode pc : codes.values()) {
             String b = "codes." + pc.name + ".";
             y.set(b + "amount", pc.amount);

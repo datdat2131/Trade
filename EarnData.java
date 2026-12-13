@@ -12,5 +12,6 @@ final class EarnData {
     int playRewards = 0;   // số lần đã nhận thưởng online hôm nay
     long mobEarned = 0;    // Avast đã kiếm từ săn quái hôm nay
     final List<Quest> quests = new ArrayList<>();   // nhiệm vụ hôm nay
+    long exchangeEarned = 0;                       // Avast kiếm từ đổi vật phẩm hôm nay
     boolean questBonus = false;                    // đã nhận thưởng hoàn thành tất cả
 }

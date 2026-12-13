@@ -86,3 +86,11 @@ quests:
     PLAY_MINUTES: { amount: 30, reward: 80 }
     MARKET_SELL:  { amount: 2,  reward: 60 }
     MARKET_BUY:   { amount: 1,  reward: 60 }
+
+# ===================== DOI VAT PHAM LAY AVAST =====================
+# Admin tu them vat pham thu mua trong game: /tradeadmin (GUI) hoac /tradeadmin exchange add <gia>
+exchange:
+  default-price: 10      # gia mac dinh khi them vat pham bang GUI
+  daily-cap: 0           # toi da Avast kiem tu doi vat pham moi ngay/nguoi (0 = khong gioi han)
+
+# He so nhan Avast do Admin chinh trong game: /tradeadmin multiplier (GUI), khong can sua file nay.

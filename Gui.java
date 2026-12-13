@@ -38,6 +38,7 @@ final class Gui implements Listener {
         int page, ref;
         boolean prem, admin;
         final int[] ids = new int[54];
+        final String[] keys = new String[54];
         Inventory inv;
         TradeHolder(String t) { type = t; }
         @Override public Inventory getInventory() { return inv; }
@@ -82,23 +83,19 @@ final class Gui implements Listener {
     // ================================================================== MENU CHÍNH
     void main(Player p) {
         TradeHolder h = new TradeHolder("main");
-        Inventory inv = make(h, 45, title("Trade"));
+        Inventory inv = make(h, 45, title("Menu chính"));
         UUID u = p.getUniqueId();
-        inv.setItem(4, item(Material.GOLD_INGOT, "§6§lSố dư của bạn", avast(t.bal(u)), money(Cur.PREMIUM, t.bal(u, Cur.PREMIUM)), DIV,
-                "§7Phí giao dịch §f" + pl.getConfig().getDouble("fee-percent", 5) + "%"));
-        inv.setItem(10, button(Material.EMERALD, "§a§lPlayer Market", "Mua bán vật phẩm giữa người chơi.", "Click để mở"));
-        inv.setItem(12, button(Material.DIAMOND, "§b§lPremium Shop", "Vật phẩm cao cấp do Admin bán.", "Click để mở"));
-        inv.setItem(14, button(Material.CLOCK, "§d§lAuction", "Đấu giá vật phẩm giá trị cao.", "Click để mở"));
-        inv.setItem(16, button(Material.CHEST, "§e§lTin của tôi", "Quản lý vật phẩm đang bán.", "Click để mở"));
+        inv.setItem(4, item(Material.GOLD_INGOT, "§6§lSố dư", avast(t.bal(u)), money(Cur.PREMIUM, t.bal(u, Cur.PREMIUM))));
+        inv.setItem(11, button(Material.EMERALD, "§a§lChợ người chơi", "Mua đồ người khác đăng bán.", "Mở chợ"));
+        inv.setItem(13, button(Material.DIAMOND, "§b§lCửa hàng Premium", "Đồ cao cấp do Admin bán.", "Mở cửa hàng"));
+        inv.setItem(15, button(Material.CLOCK, "§d§lĐấu giá", "Trả giá cao nhất để sở hữu.", "Mở đấu giá"));
         boolean ready = earn.dailyReady(u);
-        inv.setItem(19, item(Material.SUNFLOWER, "§a§l★ Kiếm Avast miễn phí",
-                "§7Điểm danh, thưởng online,", "§7săn quái, mã quà tặng.", "",
-                ready ? "§a§l✔ Có quà chưa nhận!" : "§a▸ Click để mở"));
-        inv.setItem(21, item(Material.WRITABLE_BOOK, "§e§lNhiệm vụ hằng ngày", "§7Làm nhiệm vụ nhận Avast.", "",
-                questsLeft(u) > 0 ? "§a▸ Còn " + questsLeft(u) + " nhiệm vụ chưa xong" : "§a✔ Đã xong hết hôm nay"));
-        inv.setItem(23, button(Material.GOLD_BLOCK, "§6§lVí", "Avast, Avast Premium, lịch sử.", "Click để mở"));
-        inv.setItem(25, button(Material.BOOK, "§3§lThống kê", "Bảng xếp hạng thị trường.", "Click để mở"));
-        inv.setItem(40, item(Material.NETHER_STAR, "§8AstraxBoxMine • Economy System"));
+        int left = questsLeft(u);
+        inv.setItem(29, item(Material.SUNFLOWER, "§a§lKiếm Avast", "§7Điểm danh, nhiệm vụ,", "§7đổi đồ đào được...", "",
+                ready ? "§a§l✔ Có quà chưa nhận!" : left > 0 ? "§e" + left + " nhiệm vụ chưa xong" : "§a▸ Mở menu"));
+        inv.setItem(31, button(Material.GOLD_BLOCK, "§6§lVí của tôi", "Số dư, lịch sử, thống kê.", "Mở ví"));
+        inv.setItem(33, button(Material.CHEST, "§e§lTin đang bán", "Quản lý món bạn đang bán.", "Mở danh sách"));
+        inv.setItem(40, item(Material.NETHER_STAR, "§8AstraxBoxMine"));
         Util.border(inv, Material.BLUE_STAINED_GLASS_PANE);
         p.openInventory(inv);
     }
@@ -126,11 +123,8 @@ final class Gui implements Listener {
         List<String> lore = Util.loreOf(i);
         lore.add("");
         lore.add(DIV);
-        lore.add("§7Giá bán  " + money(l.cur, l.price));
-        if (l.item.getAmount() > 1) lore.add("§7Đơn giá  §f" + fmt(Util.unit(l.item, l.price)) + " §7/ cái");
-        lore.add("§7Người bán  §f" + l.sellerName);
-        lore.add("§7Còn lại  §f" + Util.left(l.expires));
-        lore.add(DIV);
+        lore.add("§7Giá  " + money(l.cur, l.price) + (l.item.getAmount() > 1 ? " §8(" + fmt(Util.unit(l.item, l.price)) + "/cái)" : ""));
+        lore.add("§7Người bán §f" + l.sellerName + " §8• §7còn §f" + Util.left(l.expires));
         if (mode == 0) lore.add("§a▸ Click để mua");
         else if (mode == 1) { lore.add("§c▸ Click để thu hồi"); lore.add("§8Đổi giá: /trade setprice " + l.id + " <giá>"); }
         else lore.add("§c▸ Shift+Click để gỡ tin");
@@ -151,7 +145,7 @@ final class Gui implements Listener {
         TradeHolder h = new TradeHolder("market");
         h.page = page;
         h.admin = admin;
-        Inventory inv = make(h, 54, (admin ? "§c[Admin] " : "") + title("Player Market", page + 1, pages));
+        Inventory inv = make(h, 54, (admin ? "§c[Admin] " : "") + title("Chợ người chơi", page + 1, pages));
         for (int i = 0; i < 45; i++) {
             int idx = page * 45 + i;
             if (idx >= list.size()) break;
@@ -159,19 +153,19 @@ final class Gui implements Listener {
             inv.setItem(i, listingIcon(l, admin ? 2 : 0));
             h.ids[i] = l.id;
         }
+        if (list.isEmpty()) inv.setItem(22, item(Material.GRAY_DYE, "§7Chưa có tin nào", "§7Muốn bán? Cầm món đồ rồi gõ", "§f/trade sell <giá>"));
         if (page > 0) inv.setItem(45, prev(page, pages));
-        inv.setItem(46, item(Material.PRISMARINE_SHARD, "§bLoại tiền",
-                "§7Đang xem  §f" + (se.curFilter == null ? "Tất cả" : t.cname(se.curFilter)), "", "§a▸ Click để đổi"));
-        inv.setItem(47, item(Material.HOPPER, "§6Sắp xếp giá", "§7Hiện tại: §f" + (se.asc ? "Thấp → Cao" : "Cao → Thấp"), "", "§a▸ Click để đổi"));
-        inv.setItem(48, item(Material.KNOWLEDGE_BOOK, "§eHướng dẫn", "§7Bán đồ: cầm vật phẩm rồi gõ", "§f/trade sell <giá>", "§7Xem giá thị trường: §f/trade info"));
+        inv.setItem(47, item(Material.HOPPER, "§6Sắp xếp giá", "§f" + (se.asc ? "Thấp → Cao" : "Cao → Thấp"), "§a▸ Click để đổi"));
+        inv.setItem(48, item(Material.PRISMARINE_SHARD, "§bLoại tiền", "§f" + (se.curFilter == null ? "Tất cả" : t.cname(se.curFilter)), "§a▸ Click để đổi"));
         back(inv);
-        inv.setItem(50, item(Material.CHEST, "§eTin của tôi", "§7Quản lý vật phẩm bạn đang bán.", "", "§a▸ Click để mở"));
-        boolean filtered = !se.text.isEmpty() || se.min > 0 || se.max != Long.MAX_VALUE || se.curFilter != null;
-        inv.setItem(51, item(Material.COMPASS, "§bTìm kiếm & lọc",
-                "§7Tên  §f" + (se.text.isEmpty() ? "—" : se.text),
-                "§7Giá  §f" + fmt(se.min) + " – " + (se.max == Long.MAX_VALUE ? "∞" : fmt(se.max)), DIV,
-                "§8/trade search <tên>", "§8/trade price <min> <max>",
-                filtered ? "§a▸ Click để xóa bộ lọc" : "§8(chưa lọc)"));
+        boolean filtered = !se.text.isEmpty() || se.min > 0 || se.max != Long.MAX_VALUE;
+        List<String> fl = new ArrayList<>();
+        fl.add(filtered ? "§7Đang lọc: §f" + (se.text.isEmpty() ? "" : se.text + " ") + (se.min > 0 || se.max != Long.MAX_VALUE ? fmt(se.min) + "–" + (se.max == Long.MAX_VALUE ? "∞" : fmt(se.max)) : "") : "§7Chưa lọc");
+        fl.add("§8/trade search <tên>");
+        fl.add("§8/trade price <min> <max>");
+        if (filtered) fl.add("§a▸ Click để xóa lọc");
+        inv.setItem(50, item(Material.COMPASS, "§bTìm kiếm", fl));
+        if (!admin) inv.setItem(51, item(Material.CHEST, "§eTin đang bán", "§7Quản lý món bạn đang bán.", "§8Bán: cầm đồ + /trade sell <giá>", "§a▸ Click để mở"));
         if (page < pages - 1) inv.setItem(53, next(page + 1, pages));
         Util.bar(inv, 45, 54, Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(inv);
@@ -181,15 +175,16 @@ final class Gui implements Listener {
         UUID u = p.getUniqueId();
         List<Listing> mine = s.listings.values().stream().filter(l -> l.seller.equals(u)).collect(Collectors.toList());
         TradeHolder h = new TradeHolder("mine");
-        Inventory inv = make(h, 54, title("Tin của tôi", mine.size(), Math.max(1, pl.getConfig().getInt("max-listings", 10))));
+        Inventory inv = make(h, 54, title("Tin đang bán", mine.size(), Math.max(1, pl.getConfig().getInt("max-listings", 10))));
         for (int i = 0; i < 45 && i < mine.size(); i++) {
             inv.setItem(i, listingIcon(mine.get(i), 1));
             h.ids[i] = mine.get(i).id;
         }
+        if (mine.isEmpty()) inv.setItem(22, item(Material.GRAY_DYE, "§7Bạn chưa bán gì", "§7Cầm món đồ rồi gõ §f/trade sell <giá>"));
         List<ItemStack> r = s.pending.get(u);
         int n = r == null ? 0 : r.size();
-        inv.setItem(46, item(Material.ENDER_CHEST, "§dVật phẩm chờ nhận §f(" + n + ")",
-                "§7Đồ hoàn trả / đồ mua khi đầy túi.", "", n > 0 ? "§a▸ Click để nhận" : "§8Không có gì đang chờ"));
+        inv.setItem(46, item(Material.ENDER_CHEST, "§dĐồ chờ nhận §f(" + n + ")", n > 0 ? "§7Đồ hoàn trả / mua khi đầy túi." : "§8Không có gì đang chờ", n > 0 ? "§a▸ Click để nhận" : ""));
+        inv.setItem(47, item(Material.KNOWLEDGE_BOOK, "§eCách bán", "§7Chợ: §f/trade sell <giá> [ap]", "§7Đấu giá: §f/trade auction start <giá>", "§8(ap = tính bằng Avast Premium)"));
         back(inv);
         Util.bar(inv, 45, 54, Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(inv);
@@ -206,11 +201,9 @@ final class Gui implements Listener {
         if (t.discActive(pr))
             lore.add("§7Giá  §8§m" + fmt(pr.price) + "§r  " + money(pr.cur, t.eff(pr)) + " §c-" + pr.discount + "%");
         else lore.add("§7Giá  " + money(pr.cur, pr.price));
-        lore.add("§7Tồn kho  " + (pr.stock < 0 ? "§fKhông giới hạn" : pr.stock == 0 ? "§cHết hàng" : "§f" + pr.stock));
-        if (pr.limit > 0) lore.add("§7Giới hạn  §f" + pr.limit + " §7/ người");
-        if (pr.event) lore.add("§dChỉ bán trong sự kiện" + (s.event ? " §a(đang diễn ra)" : " §c(đang tắt)"));
-        if (pr.start > System.currentTimeMillis()) lore.add("§7Mở bán sau  §f" + Util.left(pr.start));
-        lore.add(DIV);
+        lore.add("§7Kho  " + (pr.stock < 0 ? "§f∞" : pr.stock == 0 ? "§cHết" : "§f" + pr.stock) + (pr.limit > 0 ? " §8• §7Tối đa §f" + pr.limit + "/người" : ""));
+        if (pr.event) lore.add("§dChỉ bán khi có sự kiện" + (s.event ? " §a(đang diễn ra)" : " §c(đang tắt)"));
+        if (pr.start > System.currentTimeMillis()) lore.add("§7Mở bán sau §f" + Util.left(pr.start));
         lore.add(admin ? "§e▸ Click để chỉnh sửa" : "§a▸ Click để mua");
         if (admin) lore.add("§8#" + pr.id);
         m.setLore(lore);
@@ -229,7 +222,7 @@ final class Gui implements Listener {
         TradeHolder h = new TradeHolder("premium");
         h.page = page;
         h.admin = admin;
-        Inventory inv = make(h, 54, (admin ? "§c[Admin] " : "") + title("Premium Shop", page + 1, pages));
+        Inventory inv = make(h, 54, (admin ? "§c[Admin] " : "") + title("Cửa hàng Premium", page + 1, pages));
         for (int i = 0; i < 36; i++) {
             int idx = page * 36 + i;
             if (idx >= list.size()) break;
@@ -287,16 +280,10 @@ final class Gui implements Listener {
         lore.add("");
         lore.add(DIV);
         if (a.bidder == null) lore.add("§7Khởi điểm  " + money(a.cur, a.startPrice));
-        else {
-            lore.add("§7Giá hiện tại  " + money(a.cur, a.bid));
-            lore.add("§7Dẫn đầu  §f" + a.bidderName);
-        }
-        lore.add("§7Lượt trả giá  §f" + a.bids);
+        else lore.add("§7Hiện tại  " + money(a.cur, a.bid) + " §8(" + a.bids + " lượt) §7• §f" + a.bidderName);
         if (a.buyNow > 0) lore.add("§7Mua ngay  " + money(a.cur, a.buyNow));
-        lore.add("§7Người bán  §f" + a.sellerName);
-        lore.add("§7Kết thúc sau  §f" + Util.left(a.ends));
-        lore.add(DIV);
-        lore.add("§a▸ Click để xem & trả giá");
+        lore.add("§7Người bán §f" + a.sellerName + " §8• §7còn §f" + Util.left(a.ends));
+        lore.add("§a▸ Click để trả giá");
         lore.add("§8#" + a.id);
         m.setLore(lore);
         i.setItemMeta(m);
@@ -309,7 +296,7 @@ final class Gui implements Listener {
         page = Math.max(0, Math.min(page, pages - 1));
         TradeHolder h = new TradeHolder("auctions");
         h.page = page;
-        Inventory inv = make(h, 54, title("Auction", page + 1, pages));
+        Inventory inv = make(h, 54, title("Đấu giá", page + 1, pages));
         for (int i = 0; i < 45; i++) {
             int idx = page * 45 + i;
             if (idx >= list.size()) break;
@@ -350,8 +337,10 @@ final class Gui implements Listener {
         EarnData d = earn.data(u);
         TradeHolder h = new TradeHolder("earn");
         Inventory inv = make(h, 45, title("Kiếm Avast"));
-        inv.setItem(4, item(Material.SUNFLOWER, "§a§l★ Kiếm Avast miễn phí", "§7Nhận Avast mỗi ngày", "§7mà không cần bán đồ.", DIV,
-                "§7Số dư  §f" + fmt(t.bal(u)) + " §6" + cur()));
+        List<String> head = new ArrayList<>();
+        head.add("§7Số dư  " + avast(t.bal(u)));
+        head.addAll(earn.bannerLines());
+        inv.setItem(4, item(Material.SUNFLOWER, "§a§lKiếm Avast miễn phí", head));
 
         // --- điểm danh
         int streak = earn.streakNow(d);
@@ -359,57 +348,39 @@ final class Gui implements Listener {
         List<String> dl = new ArrayList<>();
         if (!earn.on("daily")) dl.add("§cĐang tắt.");
         else {
-            dl.add("§7Điểm danh mỗi ngày, chuỗi càng dài");
-            dl.add("§7thưởng càng lớn.");
-            dl.add(DIV);
-            dl.add("§7Chuỗi hiện tại  §f" + streak + " ngày");
-            dl.add("§7Nhận hôm nay  " + avast(earn.dailyReward(ready ? streak + 1 : streak)));
-            if (!ready) dl.add("§7Ngày mai  " + avast(earn.dailyReward(streak + 1)));
-            dl.add(DIV);
-            dl.add(ready ? "§a▸ Click để nhận" : "§a✔ Đã nhận hôm nay §8- quay lại ngày mai");
+            dl.add("§7Chuỗi §f" + streak + " ngày §8• §7Hôm nay " + avast(earn.scale("DAILY", earn.dailyReward(ready ? streak + 1 : streak))) + earn.tag("DAILY"));
+            dl.add("");
+            dl.add(ready ? "§a▸ Click để nhận" : "§a✔ Đã nhận §8- quay lại ngày mai");
         }
-        inv.setItem(20, item(ready ? Material.CHEST_MINECART : Material.MINECART, "§e§lĐiểm danh hằng ngày", dl));
+        inv.setItem(11, item(ready ? Material.CHEST_MINECART : Material.MINECART, "§e§lĐiểm danh", dl));
 
-        // --- thưởng online
+        // --- nhiệm vụ
+        int total = d.quests.size();
+        int done = (int) d.quests.stream().filter(q -> q.claimed).count();
+        inv.setItem(13, earn.questsOn()
+                ? item(Material.WRITABLE_BOOK, "§e§lNhiệm vụ", "§7Xong §f" + done + "/" + total, Util.progress(done, Math.max(1, total)), "", "§a▸ Click để xem")
+                : item(Material.WRITABLE_BOOK, "§e§lNhiệm vụ", "§cĐang tắt."));
+
+        // --- đổi vật phẩm
+        inv.setItem(15, item(Material.GOLD_NUGGET, "§6§lĐổi vật phẩm", "§7Bán đồ đào được lấy Avast.",
+                "§7Đang thu mua §f" + s.exchange.size() + " §7loại", "", "§a▸ Click để mở"));
+
+        // --- thưởng online (tự động)
         long need = earn.cfg("earn.playtime.minutes", 30), reward = earn.cfg("earn.playtime.reward", 50), limit = earn.cfg("earn.playtime.daily-limit", 8);
-        List<String> pl2 = new ArrayList<>();
-        if (!earn.on("playtime")) pl2.add("§cĐang tắt.");
-        else {
-            pl2.add("§7Online §f" + need + " phút §7nhận " + avast(reward));
-            if (pl.getConfig().getBoolean("earn.playtime.require-movement", true)) pl2.add("§8Phải di chuyển, treo máy không tính.");
-            pl2.add(DIV);
-            pl2.add("§7Tiến độ  " + Util.progress(d.playMin, need) + " §f" + d.playMin + "/" + need + " phút");
-            pl2.add("§7Hôm nay  §f" + d.playRewards + "/" + limit + " §7lần");
-            pl2.add(DIV);
-            pl2.add(d.playRewards >= limit ? "§c✘ Đã đạt giới hạn hôm nay" : "§a▸ Tự động cộng khi đủ thời gian");
-        }
-        inv.setItem(22, item(Material.CLOCK, "§b§lThưởng online", pl2));
+        inv.setItem(29, earn.on("playtime")
+                ? item(Material.CLOCK, "§b§lThưởng online", "§7Mỗi §f" + need + " phút §7nhận " + avast(earn.scale("PLAYTIME", reward)) + earn.tag("PLAYTIME"),
+                        Util.progress(d.playMin, need) + " §f" + d.playMin + "/" + need + " §8• §7hôm nay §f" + d.playRewards + "/" + limit, "§8Tự động, cần di chuyển")
+                : item(Material.CLOCK, "§b§lThưởng online", "§cĐang tắt."));
 
-        // --- săn quái
+        // --- săn quái (tự động)
         long cap = earn.cfg("earn.mobs.daily-cap", 500);
-        List<String> ml = new ArrayList<>();
-        if (!earn.on("mobs")) ml.add("§cĐang tắt.");
-        else {
-            ml.add("§7Hạ quái để nhận Avast.");
-            ml.add(DIV);
-            org.bukkit.configuration.ConfigurationSection sec = pl.getConfig().getConfigurationSection("earn.mobs.rewards");
-            if (sec != null) {
-                List<String> keys = new ArrayList<>(sec.getKeys(false));
-                keys.sort(Comparator.comparingLong((String k) -> sec.getLong(k)).reversed());
-                for (int i = 0; i < Math.min(6, keys.size()); i++)
-                    ml.add("§7" + keys.get(i).toLowerCase().replace('_', ' ') + " §8» §e" + fmt(sec.getLong(keys.get(i))));
-                if (keys.size() > 6) ml.add("§8…và " + (keys.size() - 6) + " loại khác");
-            }
-            ml.add(DIV);
-            ml.add("§7Hôm nay  " + Util.progress(d.mobEarned, cap) + " §f" + fmt(d.mobEarned) + "/" + fmt(cap));
-            ml.add(d.mobEarned >= cap ? "§c✘ Đã đạt giới hạn hôm nay" : "§a▸ Tự động cộng khi hạ quái");
-        }
-        inv.setItem(24, item(Material.DIAMOND_SWORD, "§c§lSăn quái", ml));
+        inv.setItem(31, earn.on("mobs")
+                ? item(Material.DIAMOND_SWORD, "§c§lSăn quái", "§7Hạ quái nhận Avast.",
+                        Util.progress(d.mobEarned, cap) + " §f" + fmt(d.mobEarned) + "/" + fmt(cap), "§8Tự động")
+                : item(Material.DIAMOND_SWORD, "§c§lSăn quái", "§cĐang tắt."));
 
-        int qd = pl.earn.questsOn() ? (int) d.quests.stream().filter(q -> q.claimed).count() : 0;
-        inv.setItem(29, item(Material.WRITABLE_BOOK, "§e§lNhiệm vụ hằng ngày", "§7Hoàn thành " + qd + "/" + d.quests.size(),
-                Util.progress(qd, Math.max(1, d.quests.size())), "", "§a▸ Click để xem"));
-        inv.setItem(33, item(Material.NAME_TAG, "§d§lMã quà tặng", "§7Có mã từ sự kiện / Admin?", "§7Gõ §f/trade code <mã>", "§7để nhận Avast ngay."));
+        // --- mã quà tặng
+        inv.setItem(33, item(Material.NAME_TAG, "§d§lMã quà tặng", "§7Có mã từ Admin / sự kiện?", "§7Gõ §f/trade code <mã>"));
         back(inv);
         Util.border(inv, Material.LIME_STAINED_GLASS_PANE);
         p.openInventory(inv);
@@ -420,21 +391,21 @@ final class Gui implements Listener {
         UUID u = p.getUniqueId();
         PStats st = s.st(u);
         TradeHolder h = new TradeHolder("wallet");
-        Inventory inv = make(h, 36, title("Ví"));
-        inv.setItem(10, item(Material.GOLD_INGOT, "§6§l" + t.cname(Cur.AVAST), avast(t.bal(u)), DIV,
-                "§7Tiền thường, kiếm được trong game.", "§8Chuyển: /trade pay <tên> <số>"));
-        inv.setItem(12, item(Material.AMETHYST_SHARD, "§d§l" + t.cname(Cur.PREMIUM), money(Cur.PREMIUM, t.bal(u, Cur.PREMIUM)), DIV,
-                "§7Tiền hiếm, chỉ có khi mua.", "§7Dùng được như Avast: bán, đấu giá,", "§7mua Premium Shop, chuyển cho bạn bè.",
-                "§8Chuyển: /trade pay <tên> <số> ap", "§8" + pl.getConfig().getString("premium-buy-info", "Liên hệ Admin để mua.")));
-        inv.setItem(14, item(Material.EMERALD, "§a§lThu & chi",
-                "§7Kiếm từ bán hàng  §a+" + fmt(st.earned) + " §6Avast", "§7Đã chi tiêu  §c-" + fmt(st.spent) + " §6Avast",
-                "§7Kiếm (Premium)  §a+" + fmt(st.pEarned), "§7Chi (Premium)  §c-" + fmt(st.pSpent), DIV,
-                "§7Đã bán  §f" + st.sales + " §7lần", "§7Đã mua  §f" + st.purchases + " §7lần"));
+        Inventory inv = make(h, 36, title("Ví của tôi"));
+        inv.setItem(10, item(Material.GOLD_INGOT, "§6§l" + t.cname(Cur.AVAST), avast(t.bal(u)), "§8Chuyển: /trade pay <tên> <số>"));
+        inv.setItem(12, item(Material.AMETHYST_SHARD, "§d§l" + t.cname(Cur.PREMIUM), money(Cur.PREMIUM, t.bal(u, Cur.PREMIUM)),
+                "§7Tiền hiếm, chỉ có khi mua.", "§8Chuyển: /trade pay <tên> <số> ap", "§8" + pl.getConfig().getString("premium-buy-info", "Liên hệ Admin để mua.")));
+        List<String> tl = new ArrayList<>();
+        tl.add("§7Bán §a+" + fmt(st.earned) + " §8• §7Mua §c-" + fmt(st.spent));
+        if (st.pEarned > 0 || st.pSpent > 0) tl.add("§dPremium §a+" + fmt(st.pEarned) + " §8• §c-" + fmt(st.pSpent));
+        tl.add("§7Đã bán §f" + st.sales + " §8• §7Đã mua §f" + st.purchases);
+        inv.setItem(14, item(Material.EMERALD, "§a§lThu & chi", tl));
         List<String> hist = s.history.get(u);
         List<String> lore = new ArrayList<>();
         if (hist == null || hist.isEmpty()) lore.add("§8Chưa có giao dịch.");
-        else for (String line : hist.subList(Math.max(0, hist.size() - 8), hist.size())) lore.add(line);
-        inv.setItem(16, item(Material.WRITTEN_BOOK, "§e§lGiao dịch gần đây", lore));
+        else for (String line : hist.subList(Math.max(0, hist.size() - 6), hist.size())) lore.add(line);
+        inv.setItem(16, item(Material.WRITTEN_BOOK, "§e§lGần đây", lore));
+        inv.setItem(22, button(Material.BOOK, "§3§lBảng xếp hạng", "Giàu nhất, bán nhiều nhất...", "Click để xem"));
         back(inv);
         Util.border(inv, Material.YELLOW_STAINED_GLASS_PANE);
         p.openInventory(inv);
@@ -452,7 +423,7 @@ final class Gui implements Listener {
         }
         return item(m, (q.claimed ? "§a§l✔ " : "§e§l") + Earn.questLabel(q),
                 "§7Tiến độ  " + Util.progress(q.progress, q.amount) + " §f" + fmt(q.progress) + "/" + fmt(q.amount),
-                "§7Thưởng  " + avast(q.reward), DIV,
+                "§7Thưởng  " + avast(earn.scale("QUESTS", q.reward)) + earn.tag("QUESTS"), DIV,
                 q.claimed ? "§a✔ Đã hoàn thành" : "§8Tự động nhận thưởng khi xong");
     }
 
@@ -472,7 +443,7 @@ final class Gui implements Listener {
             int[][] pos = {{}, {22}, {21, 23}, {20, 22, 24}, {19, 21, 23, 25}};
             int[] slots = pos[Math.min(total, 4)];
             for (int i = 0; i < Math.min(total, slots.length); i++) inv.setItem(slots[i], questIcon(d.quests.get(i)));
-            long bonus = earn.cfg("quests.completion-bonus", 100);
+            long bonus = earn.scale("QUESTS", earn.bonusAmt());
             inv.setItem(31, item(d.questBonus ? Material.GOLD_BLOCK : Material.CHEST, "§6§lThưởng hoàn thành tất cả",
                     "§7Xong mọi nhiệm vụ hôm nay", "§7nhận thêm " + avast(bonus), DIV,
                     d.questBonus ? "§a✔ Đã nhận" : "§8Tự động nhận khi xong hết"));
@@ -522,7 +493,7 @@ final class Gui implements Listener {
 
     void stats(Player p) {
         TradeHolder h = new TradeHolder("stats");
-        Inventory inv = make(h, 36, title("Thống kê"));
+        Inventory inv = make(h, 36, title("Bảng xếp hạng"));
         Map<UUID, Long> earned = s.stats.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().earned));
         Map<UUID, Long> spent = s.stats.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().spent));
         Map<UUID, Long> trades = s.stats.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> (long) (e.getValue().sales + e.getValue().purchases)));
@@ -595,14 +566,12 @@ final class Gui implements Listener {
 
         switch (h.type) {
             case "main" -> {
-                if (slot == 10) market(p, 0, false);
-                else if (slot == 12) premium(p, 0, false);
-                else if (slot == 14) auctions(p, 0);
-                else if (slot == 16) mine(p);
-                else if (slot == 19) earn(p);
-                else if (slot == 21) quests(p);
-                else if (slot == 23) wallet(p);
-                else if (slot == 25) stats(p);
+                if (slot == 11) market(p, 0, false);
+                else if (slot == 13) premium(p, 0, false);
+                else if (slot == 15) auctions(p, 0);
+                else if (slot == 29) earn(p);
+                else if (slot == 31) wallet(p);
+                else if (slot == 33) mine(p);
             }
             case "market" -> {
                 if (slot < 45 && h.ids[slot] > 0) {
@@ -613,11 +582,11 @@ final class Gui implements Listener {
                 }
                 else if (slot == 45 && h.page > 0) market(p, h.page - 1, h.admin);
                 else if (slot == 53) market(p, h.page + 1, h.admin);
-                else if (slot == 46) { se.curFilter = se.curFilter == null ? Cur.AVAST : se.curFilter == Cur.AVAST ? Cur.PREMIUM : null; market(p, 0, h.admin); }
                 else if (slot == 47) { se.asc = !se.asc; market(p, 0, h.admin); }
-                else if (slot == 50) mine(p);
-                else if (slot == 51) { se.text = ""; se.min = 0; se.max = Long.MAX_VALUE; se.curFilter = null; market(p, 0, h.admin); }
-                else if (isBack) main(p);
+                else if (slot == 48) { se.curFilter = se.curFilter == null ? Cur.AVAST : se.curFilter == Cur.AVAST ? Cur.PREMIUM : null; market(p, 0, h.admin); }
+                else if (slot == 50) { se.text = ""; se.min = 0; se.max = Long.MAX_VALUE; se.curFilter = null; market(p, 0, h.admin); }
+                else if (slot == 51 && !h.admin) mine(p);
+                else if (isBack) { if (h.admin) pl.adminGui.panel(p); else main(p); }
             }
             case "premium" -> {
                 if (slot < 36 && h.ids[slot] > 0) {
@@ -639,7 +608,7 @@ final class Gui implements Listener {
                 }
                 else if (slot == 45 && h.page > 0) premium(p, h.page - 1, h.admin);
                 else if (slot == 53) premium(p, h.page + 1, h.admin);
-                else if (isBack) main(p);
+                else if (isBack) { if (h.admin) pl.adminGui.panel(p); else main(p); }
             }
             case "pedit" -> {
                 Premium pr = s.premium.get(h.ref);
@@ -693,12 +662,17 @@ final class Gui implements Listener {
                 else if (isBack) auctions(p, 0);
             }
             case "earn" -> {
-                if (slot == 20) { earn.claimDaily(p); earn(p); }
-                else if (slot == 29) quests(p);
+                if (slot == 11) { earn.claimDaily(p); earn(p); }
+                else if (slot == 13) quests(p);
+                else if (slot == 15) pl.exchange.open(p, 0, false);
                 else if (isBack) main(p);
             }
-            case "wallet", "quests" -> { if (isBack) main(p); }
-            case "stats" -> { if (isBack) main(p); }
+            case "wallet" -> {
+                if (slot == 22) stats(p);
+                else if (isBack) main(p);
+            }
+            case "quests" -> { if (isBack) earn(p); }
+            case "stats" -> { if (isBack) wallet(p); }
             case "confirm" -> {
                 if (slot == 11) { if (h.prem) t.buyPremium(p, h.ref); else t.buyListing(p, h.ref); }
                 else if (slot == 15) { if (h.prem) premium(p, 0, false); else market(p, 0, false); }

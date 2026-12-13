@@ -1,4 +1,4 @@
-# AstraxTrade 2.2 – Ultimate Economy System
+# AstraxTrade 2.4 – Ultimate Economy System
 
 Hệ thống kinh tế cho **AstraxBoxMine** (Paper 1.21.x, Java 21). Hai loại tiền, ví nội bộ lưu trong `data.yml`: **Avast** (kiếm được trong game) và **Avast Premium** (tiền hiếm, chỉ có khi mua).
 
@@ -12,12 +12,24 @@ Hệ thống kinh tế cho **AstraxBoxMine** (Paper 1.21.x, Java 21). Hai loại
 | **Wallet** | Số dư, tiền kiếm / đã chi, số lần mua bán, lịch sử thu chi, thông báo giao dịch (cả khi đang offline) |
 | **Security** | Xem phần dưới |
 | **Nhiệm vụ hằng ngày** | Mỗi người nhận ngẫu nhiên 3 nhiệm vụ khác loại mỗi ngày (hạ quái, đào quặng, online, đăng bán, mua trên Market). Tự trả thưởng khi hoàn thành, xong hết nhận thêm thưởng. Menu **Nhiệm vụ** hiện tiến độ và thời gian làm mới |
+| **Đổi vật phẩm lấy Avast** | Admin tự chọn vật phẩm đào được nào server thu mua và đặt giá (trong game, không cần sửa file). Người chơi đổi 1 cái / 1 stack / tất cả, hoặc "Đổi tất cả". Chỉ nhận vật phẩm nguyên bản (không tên, không phù phép). Có giới hạn Avast kiếm được mỗi ngày (tùy chọn) |
+| **Chỉnh nhiệm vụ (Admin)** | Admin chỉnh số lượng, thưởng của từng loại nhiệm vụ, số nhiệm vụ mỗi ngày, thưởng hoàn thành tất cả; 0 = tắt loại đó. Có nút áp dụng ngay cho mọi người |
+| **Nhân Avast (Admin)** | GUI riêng: hệ số nhân **toàn bộ** (có hẹn giờ tự hết) và hệ số riêng cho Điểm danh, Thưởng online, Săn quái, Nhiệm vụ, Đổi vật phẩm. Người chơi thấy "(x2.0)" trên thưởng. Chỉ áp dụng cho Avast miễn phí, không ảnh hưởng giá Market |
 | **Avast Premium** | Tiền thứ hai, **không kiếm được free**, chỉ có khi mua (Admin cấp). Dùng được như Avast: đăng bán / đấu giá bằng Avast Premium, mua hàng Premium Shop, chuyển cho người chơi (`/trade pay`). Hiển thị màu hồng, có bảng xếp hạng riêng |
 | **Kiếm Avast miễn phí** | Điểm danh hằng ngày (chuỗi ngày liên tiếp được thưởng thêm), thưởng online (phải di chuyển, chống treo máy), săn quái (có giới hạn mỗi ngày), mã quà tặng do Admin tạo. Mọi số liệu chỉnh trong `config.yml` mục `earn` |
 | **Statistics** | Top giàu nhất, doanh thu bán, chi tiêu, số giao dịch, vật phẩm mua nhiều nhất, vật phẩm giá trị giao dịch cao nhất (GUI) |
 
-## Giao diện
-Mọi menu dùng chung một bộ màu: xanh Astrax `§9` cho tiêu đề, vàng `§6` cho tiền, xanh lá `§a` cho hành động, đỏ `§c` cho cảnh báo. Nút **Quay lại** luôn ở giữa hàng dưới cùng; menu chính chia nhóm Giao dịch (Market, Premium, Auction, Tin của tôi) và Tài khoản (Kiếm Avast, Ví, Thống kê).
+## Giao diện (làm mọi thứ bằng nút bấm)
+Gõ `/trade` để mở **Menu chính** với 6 nút chia 2 nhóm:
+
+| Nhóm | Nút | Có gì bên trong |
+|---|---|---|
+| Giao dịch | **Chợ người chơi** · **Cửa hàng Premium** · **Đấu giá** | mua bán, lọc tiền/giá, xác nhận trước khi mua |
+| Của tôi | **Kiếm Avast** · **Ví của tôi** · **Tin đang bán** | Kiếm Avast gồm Điểm danh, Nhiệm vụ, Đổi vật phẩm, Thưởng online, Săn quái, Mã quà; Ví có số dư, lịch sử, Bảng xếp hạng |
+
+Quy ước: nút **Quay lại** luôn ở giữa hàng dưới cùng và đưa về đúng menu trước đó. Màu: xanh `§9` tiêu đề, vàng `§6` tiền, xanh lá `§a` hành động, đỏ `§c` cảnh báo.
+
+Admin gõ `/tradeadmin` để mở **Bảng điều khiển** (Premium, Quản lý chợ, Đổi vật phẩm, Nhiệm vụ, Nhân Avast, Sự kiện).
 
 ## Lệnh người chơi (`/trade`)
 | Lệnh | Chức năng |
@@ -32,12 +44,18 @@ Mọi menu dùng chung một bộ màu: xanh Astrax `§9` cho tiêu đề, vàng
 | `/trade auction` · `auction start <khởi điểm> [mua ngay] [giờ] [ap]` · `auction cancel <id>` | Đấu giá |
 | `/trade bid <id> <số tiền>` | Trả giá tùy ý |
 | `/trade wallet` · `stats` · `history` · `listings` · `market` · `premium` | Mở từng khu vực |
+| `/trade exchange` · `sellall` | Đổi vật phẩm lấy Avast · đổi tất cả |
 | `/trade earn` · `daily` · `code <mã>` | Kiếm Avast miễn phí: mở menu · điểm danh · nhập mã |
 | `/trade claim` | Nhận vật phẩm đang chờ (khi đầy túi) |
 
 ## Lệnh Admin (`/tradeadmin`)
+Gõ `/tradeadmin` không kèm gì để mở **Bảng điều khiển Admin** (GUI): Premium Shop, Quản lý chợ, Đổi vật phẩm, Nhiệm vụ, Nhân Avast, bật/tắt sự kiện.
+
 | Lệnh | Chức năng |
 |---|---|
+| `exchange` · `exchange add <giá>` (cầm vật phẩm) · `add\|set <VẬT_PHẨM> <giá>` · `remove <VẬT_PHẨM>` · `list` | Vật phẩm đổi lấy Avast. Trong GUI: Trái/Phải ±1, Shift ±10, **Q** để xóa, kéo vật phẩm vào nút **+** để thêm |
+| `quests` · `quests set <LOẠI> <số lượng> <thưởng>` · `perday <1-4>` · `bonus <số>` · `reset` | Chỉnh nhiệm vụ (loại: KILL_MOBS, MINE_ORES, PLAY_MINUTES, MARKET_SELL, MARKET_BUY) |
+| `multiplier` · `multiplier set <GLOBAL\|DAILY\|PLAYTIME\|MOBS\|QUESTS\|EXCHANGE> <hệ số>` · `time <giờ>` · `reset` | Hệ số nhân Avast (ví dụ gấp đôi cuối tuần: `multiplier set GLOBAL 2` rồi `multiplier time 48`) |
 | `premium` | Quản lý Premium bằng GUI: click sản phẩm để sửa giá/kho/danh mục/độ hiếm/giới hạn/sự kiện/giảm giá; kéo vật phẩm trên con trỏ vào nút **+** để thêm |
 | `market` | Xem chợ, **Shift+Click** để gỡ tin (hoàn trả cho người bán) |
 | `add <giá> [rarity] [category] [stock] [ap]` | Thêm vật phẩm đang cầm vào Premium |

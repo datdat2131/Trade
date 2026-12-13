@@ -24,6 +24,8 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
     Store store;
     Trading trading;
     Earn earn;
+    Exchange exchange;
+    AdminGui adminGui;
     Gui gui;
     String prefix = "§9§lASTRAX §8» §r";
     final Map<UUID, Session> sessions = new HashMap<>();
@@ -38,9 +40,13 @@ public final class AstraxTrade extends JavaPlugin implements Listener {
         trading = new Trading(this);
         earn = new Earn(this);
         gui = new Gui(this);
+        exchange = new Exchange(this);
+        adminGui = new AdminGui(this);
 
         Bukkit.getPluginManager().registerEvents(gui, this);
         Bukkit.getPluginManager().registerEvents(earn, this);
+        Bukkit.getPluginManager().registerEvents(exchange, this);
+        Bukkit.getPluginManager().registerEvents(adminGui, this);
         Bukkit.getPluginManager().registerEvents(this, this);
 
         Cmd cmd = new Cmd(this);
